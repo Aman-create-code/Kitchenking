@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KitchenHero Pro | Dein smarter Koch-Assistent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #fdfcfb; }
+        .recipe-card { transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .recipe-card:hover { transform: translateY(-10px); }
+        .bg-pattern { background-image: radial-gradient(#fb923c 0.5px, transparent 0.5px); background-size: 20px 20px; opacity: 0.1; }
+    </style>
+</head>
+<body class="text-slate-900 overflow-x-hidden">
+
+    <div class="fixed inset-0 bg-pattern -z-10"></div>
+
+    <nav class="sticky top-0 bg-white/70 backdrop-blur-xl border-b border-orange-100 z-50">
+        <div class="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="bg-orange-500 text-white p-2 rounded-2xl rotate-3"><i data-lucide="chef-hat"></i></div>
+                <span class="text-2xl font-black text-slate-800 tracking-tighter">Kitchen<span class="text-orange-500">Hero</span></span>
+            </div>
+            <button onclick="toggleCart()" class="bg-slate-900 text-white px-5 py-2.5 rounded-2xl flex items-center gap-3 hover:bg-orange-600 transition-all shadow-lg">
+                <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                <span id="cart-count" class="font-bold">0</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto p-6 space-y-12">
+        
+        <section class="text-center py-10 space-y-6">
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight">Kochen mit dem, <br><span class="text-orange-500 italic">was da ist.</span></h1>
+            
+            <div class="max-w-2xl mx-auto mt-10">
+                <div class="bg-white p-2 rounded-[2.5rem] shadow-2xl shadow-orange-200/50 flex flex-col md:flex-row border border-orange-100">
+                    <input type="text" id="ingInput" onkeypress="if(event.key==='Enter') addIng()" placeholder="Was hast du noch da? (z.B. Eier, Reis...)" class="flex-1 px-8 py-4 outline-none text-lg font-medium">
+                    <button onclick="addIng()" class="bg-orange-500 text-white px-10 py-4 rounded-[2rem] font-bold text-lg hover:bg-orange-600 transition-all shadow-inner">Zufügen</button>
+                </div>
+                <div id="ingTags" class="flex flex-wrap justify-center gap-2 mt-6"></div>
+            </div>
+        </section>
+
+        <section class="space-y-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <h2 class="text-3xl font-bold">Vorschläge für dich</h2>
+                <div class="flex items-center gap-3 bg-white p-2 rounded-2xl border border-slate-100 shadow-sm">
+                    <span class="text-sm font-bold text-slate-400 ml-2">Portionen:</span>
+                    <button onclick="changePortions(-1)" class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-lg hover:bg-orange-100 transition">-</button>
+                    <span id="portionCount" class="font-bold text-lg w-6 text-center">2</span>
+                    <button onclick="changePortions(1)" class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-lg hover:bg-orange-100 transition">+</button>
+                </div>
+            </div>
+
+            <div id="recipeGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 pb-20">
+                </div>
+        </section>
+    </main>
+
+    <div id="cartModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] hidden">
+        <div class="absolute right-0 top-0 w-full max-w-md bg-white h-screen p-10 flex flex-col shadow-2xl">
+            <div class="flex justify-between items-center mb-10">
+                <h2 class="text-3xl font-bold">Einkaufszettel</h2>
+                <button onclick="toggleCart()" class="p-3 bg-slate-100 rounded-full hover:bg-red-50 hover:text-red-500 transition"><i data-lucide="x"></i></button>
+            </div>
+            <div id="cartItems" class="flex-1 overflow-y-auto space-y-4 pr-2"></div>
+            <button onclick="printList()" class="mt-6 w-full py-5 bg-orange-500 text-white rounded-[2rem] font-bold text-lg hover:bg-orange-600 shadow-xl shadow-orange-200">Liste drucken / teilen</button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // Datenbank
+        const recipeDB = [
+            { name: "Fixe Tomatenpasta", baseIng: ["Nudeln", "Tomaten"], ratio: { "Nudeln": 100, "Tomaten": 150 }, time: "12m", img: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80" },
+            { name: "Käse-Omelett", baseIng: ["Eier", "Käse"], ratio: { "Eier": 2, "Käse": 30 }, time: "8m", img: "https://images.unsplash.com/photo-1510629954389-c1e0da47d414?auto=format&fit=crop&w=500&q=80" },
+            { name: "Reis-Gemüse-Pfanne", baseIng: ["Reis", "Gemüse"], ratio: { "Reis": 80, "Gemüse": 200 }, time: "20m", img: "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=500&q=80" }
+        ];
+
+        let myIngs = JSON.parse(localStorage.getItem('kitchen_ings')) || [];
+        let shoppingList = JSON.parse(localStorage.getItem('kitchen_cart')) || [];
+        let portions = 2;
+
+        function addIng() {
+            const input = document.getElementById('ingInput');
+            if(input.value.trim() && !myIngs.includes(input.value)) {
+                myIngs.push(input.value.trim());
+                save();
+                input.value = '';
+                renderAll();
+            }
+        }
+
+        function removeIng(name) {
+            myIngs = myIngs.filter(i => i !== name);
+            save();
+            renderAll();
+        }
+
+        function changePortions(val) {
+            portions = Math.max(1, portions + val);
+            document.getElementById('portionCount').innerText = portions;
+            renderAll();
+        }
+
+        function save() {
+            localStorage.setItem('kitchen_ings', JSON.stringify(myIngs));
+            localStorage.setItem('kitchen_cart', JSON.stringify(shoppingList));
+        }
+
+        function renderAll() {
+            // Tags
+            const tagBox = document.getElementById('ingTags');
+            tagBox.innerHTML = myIngs.map(i => `
+                <div class="bg-white border border-orange-200 px-5 py-2 rounded-full flex items-center gap-3 shadow-sm font-bold text-orange-600 animate-bounce-short">
+                    ${i} <button onclick="removeIng('${i}')" class="text-orange-300 hover:text-orange-700">×</button>
+                </div>
+            `).join('');
+
+            // Rezepte
+            const grid = document.getElementById('recipeGrid');
+            grid.innerHTML = '';
+            
+            recipeDB.forEach(r => {
+                const hasMatch = r.baseIng.some(bi => myIngs.some(mi => mi.toLowerCase().includes(bi.toLowerCase())));
+                if(myIngs.length > 0 && !hasMatch) return;
+
+                const card = `
+                    <div class="bg-white rounded-[3rem] overflow-hidden shadow-xl shadow-orange-100 border border-orange-50 recipe-card">
+                        <div class="relative">
+                            <img src="${r.img}" class="w-full h-56 object-cover">
+                            <div class="absolute top-4 right-4 bg-white/90 backdrop-blur px-4 py-2 rounded-2xl font-bold text-sm text-orange-600">${r.time}</div>
+                        </div>
+                        <div class="p-8 space-y-6">
+                            <h3 class="text-2xl font-black text-slate-800">${r.name}</h3>
+                            <div class="space-y-2">
+                                <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Benötigt für ${portions} Pers.</p>
+                                <ul class="space-y-1">
+                                    ${Object.entries(r.ratio).map(([ing, val]) => `
+                                        <li class="flex justify-between text-sm font-semibold">
+                                            <span class="${myIngs.includes(ing) ? 'text-green-500' : 'text-slate-400'}">${ing}</span>
+                                            <span class="text-slate-900">${val * portions}${ing === 'Eier' ? ' Stk' : 'g'}</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                            <button onclick="addToCart('${r.name}')" class="w-full py-4 bg-slate-50 text-slate-800 rounded-[1.5rem] font-bold hover:bg-orange-500 hover:text-white transition-all">Auf die Liste</button>
+                        </div>
+                    </div>
+                `;
+                grid.insertAdjacentHTML('beforeend', card);
+            });
+            lucide.createIcons();
+            document.getElementById('cart-count').innerText = shoppingList.length;
+        }
+
+        function addToCart(name) {
+            shoppingList.push({ name: name, date: new Date().toLocaleDateString() });
+            save();
+            renderAll();
+            renderCart();
+            notify(`Rezept "${name}" gemerkt!`);
+        }
+
+        function renderCart() {
+            const box = document.getElementById('cartItems');
+            if(shoppingList.length === 0) {
+                box.innerHTML = '<div class="text-center py-20 text-slate-300 font-bold">Deine Liste ist leer.</div>';
+                return;
+            }
+            box.innerHTML = shoppingList.map((item, idx) => `
+                <div class="bg-orange-50 p-6 rounded-[2rem] flex justify-between items-center">
+                    <div>
+                        <p class="font-bold text-orange-900">${item.name}</p>
+                        <p class="text-[10px] text-orange-400 uppercase font-black">${item.date}</p>
+                    </div>
+                    <button onclick="removeCart(${idx})" class="text-orange-300 hover:text-red-500"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function removeCart(idx) {
+            shoppingList.splice(idx, 1);
+            save();
+            renderCart();
+            renderAll();
+        }
+
+        function toggleCart() {
+            document.getElementById('cartModal').classList.toggle('hidden');
+            renderCart();
+        }
+
+        function notify(msg) {
+            const n = document.createElement('div');
+            n.className = "fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-8 py-4 rounded-full z-[200] font-bold shadow-2xl animate-bounce";
+            n.innerText = msg;
+            document.body.appendChild(n);
+            setTimeout(() => n.remove(), 2000);
+        }
+
+        function printList() { window.print(); }
+
+        renderAll();
+    </script>
+</body>
+</html>
